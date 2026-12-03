@@ -182,7 +182,7 @@ export function apply(ctx: Context) {
 
   ctx.tools.register(defineTool({
     name: 'memory_status',
-    description: 'Memory system status: tier counts, budgets, model window, 7-day context accounting (injections, skips, archived chars, compactions, cache hit rate).',
+    description: 'Memory system status: counts, model window, 7-day usage, locality/summarizer diagnostics.',
     parameters: {},
     output: {
       schema: { type: 'string' },
@@ -215,10 +215,10 @@ export function apply(ctx: Context) {
 
   ctx.tools.register(defineTool({
     name: 'memory_model_probe',
-    description: 'Current model context window (CTX) and its source: "request-context" / "probe" / "config"; forceProbe re-queries the local server live.',
+    description: 'Current model context window and its source ("request-context" / "probe" / "config").',
     parameters: {
-      forceProbe: { type: 'boolean', description: 'Re-probe the local server live.' },
-      model: { type: 'string', description: 'Model id (default last observed).' },
+      forceProbe: { type: 'boolean', description: 'Force a live re-probe.' },
+      model: { type: 'string', description: 'Model id (default: last observed).' },
     },
     output: {
       schema: { type: 'string' },
@@ -246,7 +246,7 @@ export function apply(ctx: Context) {
 
   ctx.tools.register(defineTool({
     name: 'memory_index',
-    description: 'List the memory index (one line per memory, grouped by kind). See WHAT exists, then memory_search for full details.',
+    description: 'List the memory index (one line per memory, grouped by kind); memory_search for full details.',
     parameters: {
       limit: { type: 'number', description: 'Max entries per kind (default 10).' },
     },
@@ -264,7 +264,7 @@ export function apply(ctx: Context) {
 
   ctx.tools.register(defineTool({
     name: 'memory_maintain',
-    description: 'Audit the memory store: near-duplicates, candidate conflicts, stale low-value entries. Read-only.',
+    description: 'Audit the store: near-duplicates, conflicts, stale low-value entries. Read-only.',
     parameters: {},
     output: {
       schema: { type: 'string' },
@@ -331,7 +331,7 @@ export function apply(ctx: Context) {
 
   ctx.tools.register(defineTool({
     name: 'memory_write',
-    description: 'Persist one durable fact for future sessions (preference/constraint/reference). Verbatim, deduplicated. NOT for session summaries — folds checkpoint automatically.',
+    description: 'Persist one durable fact for future sessions. Verbatim, deduplicated; NOT for session summaries — folds checkpoint automatically.',
     parameters: {
       text: { type: 'string', required: true, description: 'The fact, self-contained (max 2000 chars).' },
       kind: { type: 'string', description: '"user" / "feedback" / "project" / "reference". Default "project".' },
@@ -382,7 +382,7 @@ export function apply(ctx: Context) {
 
   ctx.tools.register(defineTool({
     name: 'memory_forget',
-    description: 'Run a forgetting sweep (drop low-value memories per policy). Idempotent; also reruns automatically after every fold.',
+    description: 'Forgetting sweep; also reruns automatically after every fold.',
     parameters: {},
     output: {
       schema: { type: 'string' },
@@ -423,7 +423,7 @@ export function apply(ctx: Context) {
 
   ctx.tools.register(defineTool({
     name: 'memory_consolidate',
-    description: 'Force pyramid consolidation: fold the oldest mid-tier summaries into one long-term memory.',
+    description: 'Consolidate: fold the oldest mid-tier summaries into one long-term memory.',
     parameters: {},
     output: {
       schema: { type: 'string' },
@@ -448,7 +448,7 @@ export function apply(ctx: Context) {
     name: 'memory_reset',
     description: 'Erase ALL persisted memories and reset the vector index. Requires confirm=true.',
     parameters: {
-      confirm: { type: 'boolean', required: true, description: 'Must be true to reset.' },
+      confirm: { type: 'boolean', required: true, description: 'Must be true.' },
     },
     output: {
       schema: { type: 'string' },
@@ -466,10 +466,10 @@ export function apply(ctx: Context) {
 
   ctx.tools.register(defineTool({
     name: 'memory_ingest',
-    description: 'Ingest a tool result into vector memory for future retrieval. Runs automatically via the tools/result callback; this is the manual escape hatch.',
+    description: 'Ingest a tool result into vector memory (normally automatic; manual escape hatch).',
     parameters: {
-      source: { type: 'string', required: true, description: 'Tool source id (e.g. "web_search").' },
-      result: { type: 'string', required: true, description: 'Raw tool result (JSON string or text).' },
+      source: { type: 'string', required: true, description: 'Tool source id.' },
+      result: { type: 'string', required: true, description: 'Raw tool result.' },
     },
     output: {
       schema: { type: 'string' },
@@ -500,7 +500,7 @@ export function apply(ctx: Context) {
 
   ctx.tools.register(defineTool({
     name: 'memory_force_compress',
-    description: 'Force one surface compaction for a session now, bypassing trigger/interval; returns the committed compaction.',
+    description: 'Force one compaction now, bypassing trigger/interval.',
     parameters: {
       sessionId: { type: 'string', required: true, description: 'Session ID to compress.' },
     },
@@ -535,12 +535,12 @@ export function apply(ctx: Context) {
   }))
   ctx.tools.register(defineTool({
     name: 'memory_expand',
-    description: 'Read archived text back. tr_… = oversized tool result archived off the context; fl_… = folded history range (the exact messages a summary replaced). Pass ref for its text — paginate with offset/limit or search with query; omit ref to list recent archives and folded ranges. A read that stops short of the end (or is large enough to be cut by the caller) opens with a [TRUNCATED READ …]/[READ …] banner naming the full size and the exact next offset call.',
+    description: 'Read archived text back: tr_… = oversized tool result, fl_… = folded history range. Pass ref (offset/limit to paginate, query to search); omit ref to list recent archives.',
     parameters: {
-      ref: { type: 'string', description: 'tr_… or fl_… ref, as named in the stub/summary that replaced the text.' },
-      query: { type: 'string', description: 'Substring to search: within ref, or across all archives.' },
+      ref: { type: 'string', description: 'Ref from the stub/summary that replaced the text.' },
+      query: { type: 'string', description: 'Substring: within ref, or across all archives.' },
       offset: { type: 'number', description: 'Code-point offset (default 0).' },
-      limit: { type: 'number', description: 'Code points (default 4000, max 20000); with ref+query, match windows (default 5).' },
+      limit: { type: 'number', description: 'Code points (default 4000, max 20000); match windows in ref+query mode (default 5).' },
     },
     output: {
       schema: { type: 'string' },
